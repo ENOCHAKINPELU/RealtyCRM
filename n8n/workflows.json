@@ -1,0 +1,188 @@
+{
+  "workflows": [
+    {
+      "name": "W1 — New Lead Created",
+      "description": "Triggers when a new lead is inserted. Notifies assigned salesperson and creates first follow-up task.",
+      "trigger": {
+        "type": "supabase_webhook",
+        "table": "leads",
+        "event": "INSERT"
+      },
+      "conditions": [],
+      "actions": [
+        {
+          "type": "supabase_insert",
+          "table": "notifications",
+          "body": {
+            "user_id": "{{assigned_user_id}}",
+            "event_type": "lead_assigned",
+            "title": "New lead assigned to you",
+            "message": "{{full_name}} has been assigned to you. Respond within 5 minutes.",
+            "payload": { "lead_id": "{{id}}", "lead_ref": "{{lead_id}}" }
+          }
+        },
+        {
+          "type": "supabase_insert",
+          "table": "activities",
+          "body": {
+            "lead_id": "{{id}}",
+            "type": "phone_call",
+            "assigned_user_id": "{{assigned_user_id}}",
+            "due_date": "{{now + 1 hour}}",
+            "priority": "high",
+            "status": "pending",
+            "notes": "Auto-created: Make first contact with new lead {{full_name}}"
+          }
+        },
+        {
+          "type": "supabase_insert",
+          "table": "workflow_logs",
+          "body": {
+            "workflow": "W1_new_lead",
+            "lead_id": "{{id}}",
+            "outcome": "success"
+          }
+        }
+      ]
+    },
+    {
+      "name": "W2 — 3-Day Silence",
+      "description": "Scheduled check every 6 hours. If a lead has no activity in 3 days, sends a reminder.",
+      "trigger": {
+        "type": "schedule",
+        "cron": "0 */6 * * *"
+      },
+      "conditions": [
+        "lead.status = 'active'",
+        "opportunity.stage NOT IN ('closed_won', 'closed_lost')",
+        "MAX(activities.created_at) < NOW() - INTERVAL '3 days' OR activities IS NULL",
+        "NOT EXISTS (workflow_logs WHERE workflow = 'W2_3day_silence' AND lead_id = lead.id AND executed_at > NOW() - INTERVAL '3 days')"
+      ],
+      "actions": [
+        {
+          "type": "supabase_insert",
+          "table": "notifications",
+          "body": {
+            "user_id": "{{assigned_user_id}}",
+            "event_type": "opportunity_stalled",
+            "title": "Lead needs attention — 3 days inactive",
+            "message": "{{full_name}} ({{lead_id}}) has had no activity for 3 days. Follow up now.",
+            "payload": { "lead_id": "{{id}}" }
+          }
+        },
+        {
+          "type": "supabase_insert",
+          "table": "activities",
+          "body": {
+            "lead_id": "{{id}}",
+            "type": "phone_call",
+            "assigned_user_id": "{{assigned_user_id}}",
+            "due_date": "{{now}}",
+            "priority": "high",
+            "status": "pending",
+            "notes": "Auto-created: Re-engage {{full_name}} — 3 days of silence"
+          }
+        },
+        {
+          "type": "supabase_insert",
+          "table": "workflow_logs",
+          "body": { "workflow": "W2_3day_silence", "lead_id": "{{id}}", "outcome": "success" }
+        }
+      ]
+    },
+    {
+      "name": "W3 — 7-Day Silence",
+      "description": "Scheduled check every 12 hours. If lead has no activity in 7 days, sends property recommendation.",
+      "trigger": {
+        "type": "schedule",
+        "cron": "0 */12 * * *"
+      },
+      "conditions": [
+        "lead.status = 'active'",
+        "opportunity.stage NOT IN ('closed_won', 'closed_lost')",
+        "MAX(activities.created_at) < NOW() - INTERVAL '7 days' OR activities IS NULL",
+        "NOT EXISTS (workflow_logs WHERE workflow = 'W3_7day_silence' AND lead_id = lead.id AND executed_at > NOW() - INTERVAL '7 days')"
+      ],
+      "actions": [
+        {
+          "type": "supabase_insert",
+          "table": "notifications",
+          "body": {
+            "user_id": "{{assigned_user_id}}",
+            "event_type": "opportunity_stalled",
+            "title": "URGENT: Lead inactive 7 days",
+            "message": "{{full_name}} ({{lead_id}}) has been silent for 7 days. Immediate re-engagement required.",
+            "payload": { "lead_id": "{{id}}", "urgency": "high" }
+          }
+        },
+        {
+          "type": "supabase_insert",
+          "table": "activities",
+          "body": {
+            "lead_id": "{{id}}",
+            "type": "whatsapp_message",
+            "assigned_user_id": "{{assigned_user_id}}",
+            "due_date": "{{now}}",
+            "priority": "high",
+            "status": "pending",
+            "notes": "Auto-created: Send property recommendation to re-engage {{full_name}} — 7 days inactive"
+          }
+        },
+        {
+          "type": "supabase_insert",
+          "table": "workflow_logs",
+          "body": { "workflow": "W3_7day_silence", "lead_id": "{{id}}", "outcome": "success" }
+        }
+      ]
+    },
+    {
+      "name": "W4 — Inspection Completed",
+      "description": "Triggers when an inspection status changes to 'completed'. Sends follow-up reminder to salesperson.",
+      "trigger": {
+        "type": "supabase_webhook",
+        "table": "inspections",
+        "event": "UPDATE",
+        "condition": "NEW.status = 'completed' AND OLD.status != 'completed'"
+      },
+      "conditions": [],
+      "actions": [
+        {
+          "type": "supabase_insert",
+          "table": "notifications",
+          "body": {
+            "user_id": "{{agent_id}}",
+            "event_type": "inspection_completed",
+            "title": "Inspection completed — follow up now",
+            "message": "The inspection for lead {{lead.full_name}} at {{property.name}} is done. Log the feedback and schedule the next step.",
+            "payload": { "inspection_id": "{{id}}", "lead_id": "{{lead_id}}" }
+          }
+        },
+        {
+          "type": "supabase_insert",
+          "table": "activities",
+          "body": {
+            "lead_id": "{{lead_id}}",
+            "type": "phone_call",
+            "assigned_user_id": "{{agent_id}}",
+            "due_date": "{{now + 2 hours}}",
+            "priority": "high",
+            "status": "pending",
+            "notes": "Auto-created: Post-inspection follow-up — capture feedback and advance pipeline"
+          }
+        },
+        {
+          "type": "supabase_insert",
+          "table": "workflow_logs",
+          "body": { "workflow": "W4_inspection_completed", "lead_id": "{{lead_id}}", "outcome": "success" }
+        }
+      ]
+    }
+  ],
+  "setup_instructions": {
+    "step1": "In n8n, create a new credential for Supabase using your project URL and service role key.",
+    "step2": "For webhook-based workflows (W1, W4): create a Supabase Database Webhook pointing to your n8n webhook URL.",
+    "step3": "For scheduled workflows (W2, W3): use the n8n Schedule Trigger node with the cron expressions above.",
+    "step4": "All workflows must write to workflow_logs to prevent duplicate executions (idempotency check in conditions).",
+    "step5": "Test each workflow individually before enabling all four."
+  }
+}
