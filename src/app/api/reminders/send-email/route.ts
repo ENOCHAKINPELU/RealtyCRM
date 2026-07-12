@@ -3,11 +3,6 @@ import { createClient as createServerClient } from '@/lib/supabase/server';
 import { NextRequest, NextResponse } from 'next/server';
 import { Resend } from 'resend';
 
-const supabase = createServiceClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!
-);
-
 const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'RealtyCRM <onboarding@resend.dev>';
 
 async function isAuthorized(request: NextRequest): Promise<boolean> {
@@ -43,6 +38,10 @@ export async function POST(request: NextRequest) {
     }
 
     const resend = new Resend(process.env.RESEND_API_KEY);
+    const supabase = createServiceClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
 
     // 1. Get all overdue activities
     const { data: overdueActivities, error: overdueError } = await supabase

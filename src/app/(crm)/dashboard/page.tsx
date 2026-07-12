@@ -41,39 +41,47 @@ function getRangeEnd(range: DateRange): string | null {
   return null;
 }
 
+async function refreshOverdueActivities(supabase: Awaited<ReturnType<typeof createClient>>) {
+  try {
+    const today = new Date().toISOString().split('T')[0];
+    const { data: nowOverdue } = await supabase
+      .from('activities')
+      .select('id, type, assigned_user_id, lead:leads(id, full_name)')
+      .eq('status', 'pending')
+      .lt('due_date', today);
+
+    if (nowOverdue && nowOverdue.length > 0) {
+      await supabase
+        .from('activities')
+        .update({ status: 'overdue' })
+        .in('id', nowOverdue.map(a => a.id));
+
+      const overdueNotifs = nowOverdue
+        .filter(a => a.assigned_user_id)
+        .map((a: any) => ({
+          user_id: a.assigned_user_id,
+          event_type: 'follow_up_overdue',
+          title: 'Overdue follow-up',
+          message: `${(a.type as string).replace(/_/g, ' ')} with ${a.lead?.full_name} is now overdue.`,
+          lead_id: a.lead?.id ?? null,
+        }));
+
+      if (overdueNotifs.length > 0) {
+        await supabase.from('notifications').insert(overdueNotifs);
+      }
+    }
+  } catch {
+    // Ignore refresh failures so the dashboard can render quickly.
+  }
+}
+
 async function getDashboardData(range: DateRange) {
   const supabase = await createClient();
   const rangeStart = getRangeStart(range);
   const rangeEnd = getRangeEnd(range);
-
-  // Auto-mark overdue activities + notify agents on every dashboard load
   const today = new Date().toISOString().split('T')[0];
-  const { data: nowOverdue } = await supabase
-    .from('activities')
-    .select('id, type, assigned_user_id, lead:leads(id, full_name)')
-    .eq('status', 'pending')
-    .lt('due_date', today);
 
-  if (nowOverdue && nowOverdue.length > 0) {
-    await supabase
-      .from('activities')
-      .update({ status: 'overdue' })
-      .in('id', nowOverdue.map(a => a.id));
-
-    const overdueNotifs = nowOverdue
-      .filter(a => a.assigned_user_id)
-      .map((a: any) => ({
-        user_id: a.assigned_user_id,
-        event_type: 'follow_up_overdue',
-        title: 'Overdue follow-up',
-        message: `${(a.type as string).replace(/_/g, ' ')} with ${a.lead?.full_name} is now overdue.`,
-        lead_id: a.lead?.id ?? null,
-      }));
-
-    if (overdueNotifs.length > 0) {
-      await supabase.from('notifications').insert(overdueNotifs);
-    }
-  }
+  void refreshOverdueActivities(supabase);
 
   // Base lead queries with optional date filter
   function applyRange(q: any) {

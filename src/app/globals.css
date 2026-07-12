@@ -8,8 +8,8 @@
 }
 
 @theme {
-  --font-manrope: var(--font-manrope), system-ui, sans-serif;
-  --font-space-mono: var(--font-space-mono), monospace;
+  --font-manrope: "Segoe UI", Arial, system-ui, sans-serif;
+  --font-space-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 }
 
 * {
