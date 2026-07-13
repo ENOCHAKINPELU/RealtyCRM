@@ -1,6 +1,6 @@
 'use client';
 
-import Link from 'next/link';
+import Link, { useLinkStatus } from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useState, useEffect } from 'react';
@@ -23,7 +23,18 @@ import {
   X,
   PanelLeftClose,
   PanelLeft,
+  Loader2,
 } from 'lucide-react';
+
+// Rendered as a child of next/link's <Link>; useLinkStatus reflects that
+// specific link's in-flight navigation state, not global route state.
+function NavIcon({ icon: Icon, active }: { icon: React.ElementType; active: boolean }) {
+  const { pending } = useLinkStatus();
+  if (pending) {
+    return <Loader2 className="w-4 h-4 shrink-0 animate-spin text-[#00C8FF]" />;
+  }
+  return <Icon className={cn('w-4 h-4 shrink-0', active ? 'text-[#1E6FFF]' : '')} />;
+}
 
 const navItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -160,7 +171,7 @@ export function Sidebar({ userRole, unreadNotifications = 0 }: SidebarProps) {
                       : 'text-white/60 hover:text-white hover:bg-white/[0.06]'
                   )}
                 >
-                  <Icon className={cn('w-4 h-4 shrink-0', active ? 'text-[#1E6FFF]' : '')} />
+                  <NavIcon icon={Icon} active={active} />
                   {!collapsed && (
                     <>
                       {item.label}
@@ -207,7 +218,7 @@ export function Sidebar({ userRole, unreadNotifications = 0 }: SidebarProps) {
                             : 'text-white/60 hover:text-white hover:bg-white/[0.06]'
                         )}
                       >
-                        <Icon className="w-4 h-4 shrink-0" />
+                        <NavIcon icon={Icon} active={active} />
                         {!collapsed && item.label}
                       </Link>
                     </li>
