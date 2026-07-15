@@ -1,6 +1,8 @@
 // ─── Enumerations ────────────────────────────────────────────────────────────
 
-export type UserRole = 'administrator' | 'sales_manager' | 'sales_executive';
+export type UserRole = 'super_admin' | 'administrator' | 'sales_manager' | 'sales_executive';
+
+export type CompanyStatus = 'active' | 'exempt';
 
 export type PipelineStage =
   | 'new_lead'
@@ -58,8 +60,43 @@ export interface User {
   role: UserRole;
   status: 'active' | 'inactive';
   avatar_url?: string;
+  company_id: string | null; // null only for role === 'super_admin'
   created_at: string;
   updated_at: string;
+}
+
+export interface Company {
+  id: string;
+  name: string;
+  status: CompanyStatus;
+  trial_ends_at: string;
+  access_expires_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AccessCode {
+  id: string;
+  company_id: string;
+  code: string;
+  extends_days: number;
+  issued_by: string;
+  issued_at: string;
+  redeemed_at?: string;
+  redeemed_by?: string;
+  notes?: string;
+}
+
+export interface PlatformSettings {
+  id: 1;
+  bank_name?: string;
+  bank_account_name?: string;
+  bank_account_number?: string;
+  support_email?: string;
+  support_phone?: string;
+  price_note?: string;
+  updated_at: string;
+  updated_by?: string;
 }
 
 export interface Lead {

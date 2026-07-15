@@ -8,7 +8,7 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single();
+  const { data: profile } = await supabase.from('users').select('role, company_id').eq('id', user.id).single();
   if (profile?.role !== 'administrator') {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
@@ -19,6 +19,9 @@ export async function POST(req: NextRequest) {
   }
   if (password.length < 8) {
     return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 });
+  }
+  if (role === 'super_admin') {
+    return NextResponse.json({ error: 'Cannot invite a super_admin' }, { status: 400 });
   }
 
   // Use service-role client so no session is created for the new user
@@ -44,6 +47,7 @@ export async function POST(req: NextRequest) {
     email,
     role,
     status: 'active',
+    company_id: profile.company_id,
   });
 
   if (insertError) {

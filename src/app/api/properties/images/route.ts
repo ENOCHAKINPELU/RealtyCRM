@@ -9,7 +9,7 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const { data: profile } = await supabase.from('users').select('role').eq('id', user.id).single();
+  const { data: profile } = await supabase.from('users').select('role, company_id').eq('id', user.id).single();
   if (!['administrator', 'sales_manager'].includes(profile?.role ?? '')) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Only JPG, PNG, WebP, AVIF allowed' }, { status: 400 });
   }
 
-  const fileName = `${propertyId}/${Date.now()}.${ext}`;
+  const fileName = `${profile!.company_id}/${propertyId}/${Date.now()}.${ext}`;
   const arrayBuffer = await file.arrayBuffer();
 
   const { error: uploadError } = await supabase.storage

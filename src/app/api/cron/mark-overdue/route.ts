@@ -1,14 +1,20 @@
-import { createClient } from '@/lib/supabase/server';
+import { createClient as createServiceClient } from '@supabase/supabase-js';
 import { NextResponse } from 'next/server';
 
+// Runs across every company (Vercel Cron has no user session, so this must
+// use the service-role client and carry company_id through explicitly —
+// RLS would otherwise return zero rows for an unauthenticated request).
 async function markOverdue() {
-  const supabase = await createClient();
+  const supabase = createServiceClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
   const today = new Date().toISOString().split('T')[0];
 
   // Fetch before updating so we can notify
   const { data: toMark } = await supabase
     .from('activities')
-    .select('id, type, assigned_user_id, lead:leads(id, full_name)')
+    .select('id, company_id, type, assigned_user_id, lead:leads(id, full_name)')
     .eq('status', 'pending')
     .lt('due_date', today);
 
@@ -30,6 +36,7 @@ async function markOverdue() {
     .filter(a => a.assigned_user_id)
     .map((a: any) => ({
       user_id: a.assigned_user_id,
+      company_id: a.company_id,
       event_type: 'follow_up_overdue',
       title: 'Overdue follow-up',
       message: `${(a.type as string).replace(/_/g, ' ')} with ${a.lead?.full_name} is now overdue.`,

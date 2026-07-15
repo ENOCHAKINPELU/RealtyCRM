@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
+import Link from 'next/link';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -64,7 +65,7 @@ export default function LoginPage() {
               <span className="text-[#00C8FF]">CRM</span>
             </h1>
             <p className="text-sm text-white/50 text-center mt-1 font-mono tracking-widest uppercase text-xs">
-              E-Tech Solutions
+              Real Estate CRM Platform
             </p>
           </div>
         </div>
@@ -110,7 +111,10 @@ export default function LoginPage() {
           </form>
         </div>
 
-        <p className="text-center text-white/30 text-xs mt-6 font-mono tracking-wider">
+        <p className="text-center text-white/40 text-sm mt-6">
+          New here? <Link href="/signup" className="text-[#00C8FF] hover:underline">Create your workspace</Link>
+        </p>
+        <p className="text-center text-white/30 text-xs mt-4 font-mono tracking-wider">
           RealtyCRM v1.0 · Capture Every Lead. Close More Property Sales.
         </p>
       </div>
